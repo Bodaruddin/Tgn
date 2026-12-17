@@ -1,0 +1,6 @@
+{
+  "name": "Fluentgram",
+  "description": "Light pink liquid glass Telegram-style messaging client with stories, smart chat filters, and real-time conversations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
