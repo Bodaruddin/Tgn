@@ -23,10 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.AccountProfile
 import com.example.data.AvatarKind
 import com.example.data.AvatarStyle
 import com.example.data.UserSettings
@@ -72,6 +77,15 @@ import com.example.ui.theme.SecondaryText
 @Composable
 fun SettingsScreen(
   settings: UserSettings,
+  accounts: List<AccountProfile>,
+  activeAccountId: String,
+  isDemoMode: Boolean,
+  hasApiCredentials: Boolean,
+  onSelectAccount: (String) -> Unit,
+  onAddAccount: () -> Unit,
+  onRemoveAccount: (String) -> Unit,
+  onConnectTelegram: () -> Unit,
+  onLogOutTelegram: () -> Unit,
   onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit,
   onOpenSavedMessages: () -> Unit,
   modifier: Modifier = Modifier,
@@ -186,9 +200,169 @@ fun SettingsScreen(
               modifier = Modifier.weight(1f),
             )
             Text(
-              text = "v1.8.32",
+              text = if (isDemoMode) "Demo Mode" else "Live TDLib",
               style = MaterialTheme.typography.bodySmall,
               color = SecondaryText,
+            )
+          }
+        }
+      }
+
+      // Multi-Account Switcher Card
+      item {
+        LiquidGlassCard(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(24.dp),
+        ) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Accounts (${accounts.size})",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = PrimaryText,
+                modifier = Modifier.weight(1f),
+              )
+              TextButton(
+                onClick = onAddAccount,
+                modifier = Modifier.testTag("settings_add_account_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.PersonAdd,
+                  contentDescription = null,
+                  tint = PrimaryPink,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Add Account", color = PrimaryPink, fontWeight = FontWeight.SemiBold)
+              }
+            }
+
+            accounts.forEach { account ->
+              val isActive = account.id == activeAccountId
+              val initials = account.displayName.split(" ").filter { it.isNotBlank() }.take(2)
+                .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifEmpty { "TG" }
+              LiquidGlassCard(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("settings_account_${account.id}"),
+                shape = RoundedCornerShape(18.dp),
+                containerAlpha = if (isActive) 0.90f else 0.65f,
+                onClick = { onSelectAccount(account.id) },
+              ) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  FluentgramAvatar(
+                    avatarStyle = AvatarStyle(AvatarKind.MONOGRAM, SecondaryPink, PrimaryPink, initials),
+                    size = 38.dp,
+                    isOnline = isActive,
+                  )
+                  Spacer(modifier = Modifier.width(10.dp))
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = account.displayName,
+                      style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                      color = PrimaryText,
+                    )
+                    Text(
+                      text = listOf(account.username, if (account.isDemo) "Demo" else "Live")
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • "),
+                      style = MaterialTheme.typography.bodySmall,
+                      color = SecondaryText,
+                    )
+                  }
+                  if (isActive) {
+                    Icon(
+                      imageVector = Icons.Rounded.Check,
+                      contentDescription = "Active",
+                      tint = PrimaryPink,
+                      modifier = Modifier.size(20.dp),
+                    )
+                  }
+                  if (accounts.size > 1) {
+                    IconButton(
+                      onClick = { onRemoveAccount(account.id) },
+                      modifier = Modifier.testTag("remove_account_${account.id}"),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Remove ${account.displayName}",
+                        tint = SecondaryText,
+                        modifier = Modifier.size(19.dp),
+                      )
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Connect / Logout Telegram Account Card
+      item {
+        LiquidGlassCard(
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_telegram_account_card"),
+          shape = RoundedCornerShape(22.dp),
+          onClick = {
+            if (isDemoMode) onConnectTelegram() else onLogOutTelegram()
+          },
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Box(
+              modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(SecondaryPink, PrimaryPink))),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.PhoneAndroid,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+              )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = if (isDemoMode) "Sign In / Create Telegram Account" else "Sign Out Current Account",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = PrimaryText,
+              )
+              Text(
+                text = when {
+                  !hasApiCredentials -> "Set TELEGRAM_API_ID & TELEGRAM_API_HASH in AI Studio Secrets"
+                  isDemoMode -> "Connect with your phone number & verification code"
+                  else -> "End active TDLib session for ${settings.displayName}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = SecondaryText,
+              )
+            }
+            Icon(
+              imageVector = Icons.Rounded.ChevronRight,
+              contentDescription = null,
+              tint = SecondaryText,
             )
           }
         }

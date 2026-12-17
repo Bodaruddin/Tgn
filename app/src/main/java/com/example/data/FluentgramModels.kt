@@ -143,3 +143,12 @@ data class UserSettings(
   val passcodeLockEnabled: Boolean = false,
   val tdLibStatus: String = "TDLib Engine • Synced",
 )
+
+data class AccountProfile(
+  val id: String,
+  val displayName: String,
+  val username: String,
+  val phone: String,
+  val isDemo: Boolean = false,
+)
+

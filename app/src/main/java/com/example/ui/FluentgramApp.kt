@@ -35,6 +35,7 @@ import com.example.ui.components.ComposeMessageButton
 import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.components.LiquidGlassBottomNavigation
 import com.example.ui.screens.ActiveCallDialog
+import com.example.ui.screens.AddAccountDialog
 import com.example.ui.screens.AddStoryDialog
 import com.example.ui.screens.CallsScreen
 import com.example.ui.screens.ChatsDashboardScreen
@@ -45,6 +46,7 @@ import com.example.ui.screens.NewMessageScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SortFilterBottomSheet
 import com.example.ui.screens.StoryViewerOverlay
+import com.example.ui.screens.TelegramAuthScreen
 import com.example.ui.theme.PrimaryPink
 import com.example.ui.theme.SecondaryPink
 
@@ -62,6 +64,23 @@ fun FluentgramApp(
   val navController = rememberNavController()
 
   LiquidGlassBackground {
+    if (uiState.showAuthGate) {
+      if (uiState.canCancelAuth) {
+        BackHandler { viewModel.cancelAddAccount() }
+      }
+      TelegramAuthScreen(
+        authState = uiState.authUiState,
+        canCancel = uiState.canCancelAuth,
+        onCancel = viewModel::cancelAddAccount,
+        onSubmitPhone = viewModel::submitPhoneNumber,
+        onSubmitCode = viewModel::submitAuthCode,
+        onSubmitRegistration = viewModel::submitRegistration,
+        onSubmitPassword = viewModel::submitPassword,
+        onContinueDemo = viewModel::continueInDemoMode,
+      )
+      return@LiquidGlassBackground
+    }
+
     NavHost(
       navController = navController,
       startDestination = ROUTE_HOME,
@@ -120,6 +139,15 @@ fun FluentgramApp(
 
               BottomNavTab.SETTINGS -> SettingsScreen(
                 settings = uiState.userSettings,
+                accounts = uiState.accounts,
+                activeAccountId = uiState.activeAccountId,
+                isDemoMode = uiState.isDemoMode,
+                hasApiCredentials = uiState.authUiState.hasApiCredentials,
+                onSelectAccount = viewModel::switchAccount,
+                onAddAccount = viewModel::startAddAccount,
+                onRemoveAccount = viewModel::removeAccount,
+                onConnectTelegram = viewModel::openTelegramLogin,
+                onLogOutTelegram = viewModel::logOutTelegram,
                 onUpdateSettings = viewModel::updateSettings,
                 onOpenSavedMessages = {
                   navController.navigate(conversationRoute(InMemoryTdLibRepository.SAVED_MESSAGES_CHAT_ID))
@@ -245,12 +273,23 @@ fun FluentgramApp(
       MainMenuBottomSheet(
         displayName = uiState.userSettings.displayName,
         username = uiState.userSettings.username,
+        accounts = uiState.accounts,
+        activeAccountId = uiState.activeAccountId,
+        onSelectAccount = viewModel::switchAccount,
+        onAddAccount = viewModel::startAddAccount,
         onDismiss = { viewModel.setShowMenuSheet(false) },
         onNewMessage = { navController.navigate(ROUTE_NEW_MESSAGE) },
         onOpenSavedMessages = {
           navController.navigate(conversationRoute(InMemoryTdLibRepository.SAVED_MESSAGES_CHAT_ID))
         },
         onNavigateTab = viewModel::onSelectTab,
+      )
+    }
+
+    if (uiState.showAddAccountDialog) {
+      AddAccountDialog(
+        onDismiss = { viewModel.setShowAddAccountDialog(false) },
+        onCreateDemoAccount = viewModel::createDemoAccount,
       )
     }
 

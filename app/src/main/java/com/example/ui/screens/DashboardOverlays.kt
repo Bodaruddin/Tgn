@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
@@ -62,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.AccountProfile
+import com.example.data.AvatarKind
+import com.example.data.AvatarStyle
 import com.example.data.BottomNavTab
 import com.example.data.ChatSortMode
 import com.example.data.ContactItem
@@ -320,6 +325,10 @@ fun SortFilterBottomSheet(
 fun MainMenuBottomSheet(
   displayName: String,
   username: String,
+  accounts: List<AccountProfile>,
+  activeAccountId: String,
+  onSelectAccount: (String) -> Unit,
+  onAddAccount: () -> Unit,
   onDismiss: () -> Unit,
   onNewMessage: () -> Unit,
   onOpenSavedMessages: () -> Unit,
@@ -341,12 +350,59 @@ fun MainMenuBottomSheet(
         color = PrimaryText,
       )
       Text(
-        text = "$username • Fluentgram TDLib Client",
+        text = "$username • Fluentgram Multi-Account",
         style = MaterialTheme.typography.bodySmall,
         color = SecondaryText,
       )
-      Spacer(modifier = Modifier.height(4.dp))
 
+      // Account Switcher List
+      accounts.forEach { account ->
+        val isActive = account.id == activeAccountId
+        val initials = account.displayName.split(" ").filter { it.isNotBlank() }.take(2)
+          .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifEmpty { "TG" }
+        LiquidGlassCard(
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("menu_account_${account.id}"),
+          shape = RoundedCornerShape(20.dp),
+          onClick = { onSelectAccount(account.id) },
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            FluentgramAvatar(
+              avatarStyle = AvatarStyle(AvatarKind.MONOGRAM, SecondaryPink, PrimaryPink, initials),
+              size = 38.dp,
+              isOnline = isActive,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = account.displayName,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = PrimaryText,
+              )
+              Text(
+                text = listOf(account.username, account.phone).filter { it.isNotBlank() }.joinToString(" • "),
+                style = MaterialTheme.typography.bodySmall,
+                color = SecondaryText,
+              )
+            }
+            if (isActive) {
+              Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Active account",
+                tint = PrimaryPink,
+              )
+            }
+          }
+        }
+      }
+
+      MenuActionTile(Icons.Rounded.PersonAdd, "Add Another Account", onClick = onAddAccount)
       MenuActionTile(Icons.Rounded.Edit, "New Message or Group", onClick = {
         onDismiss()
         onNewMessage()
@@ -370,6 +426,75 @@ fun MainMenuBottomSheet(
       Spacer(modifier = Modifier.height(16.dp))
     }
   }
+}
+
+@Composable
+fun AddAccountDialog(
+  onDismiss: () -> Unit,
+  onCreateDemoAccount: (String, String, String) -> Unit,
+) {
+  var name by remember { mutableStateOf("") }
+  var username by remember { mutableStateOf("") }
+  var phone by remember { mutableStateOf("") }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = PinkLightBackground,
+    title = {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Add, contentDescription = null, tint = PrimaryPink)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("Add Account", color = PrimaryText, fontWeight = FontWeight.Bold)
+      }
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = "Create an additional local account profile. To connect live Telegram accounts, add TELEGRAM_API_ID and TELEGRAM_API_HASH in AI Studio Secrets.",
+          style = MaterialTheme.typography.bodySmall,
+          color = SecondaryText,
+        )
+        OutlinedTextField(
+          value = name,
+          onValueChange = { name = it },
+          label = { Text("Display Name") },
+          placeholder = { Text("e.g. Work Account") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("add_account_name_input"),
+        )
+        OutlinedTextField(
+          value = username,
+          onValueChange = { username = it },
+          label = { Text("Username") },
+          placeholder = { Text("@workaccount") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("add_account_username_input"),
+        )
+        OutlinedTextField(
+          value = phone,
+          onValueChange = { phone = it },
+          label = { Text("Phone Number") },
+          placeholder = { Text("+1 555 014 8820") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("add_account_phone_input"),
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onCreateDemoAccount(name, username, phone) },
+        colors = ButtonDefaults.buttonColors(containerColor = PrimaryPink),
+        modifier = Modifier.testTag("confirm_add_account_button"),
+      ) {
+        Text("Add Account", color = Color.White)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text("Cancel", color = SecondaryText)
+      }
+    },
+  )
 }
 
 @Composable
